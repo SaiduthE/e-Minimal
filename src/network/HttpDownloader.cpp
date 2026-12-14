@@ -6,6 +6,7 @@
 #include <base64.h>
 #include <esp_wifi.h>
 
+#include <algorithm>
 #include <cctype>
 #include <functional>
 #include <string>
@@ -61,8 +62,9 @@ std::string urlOrigin(const std::string& url) {
   const size_t at = authority.rfind('@');
   if (at != std::string::npos) authority.erase(0, at + 1);
   if (authority.empty()) return {};
-  for (char& c : scheme) c = static_cast<char>(tolower(static_cast<unsigned char>(c)));
-  for (char& c : authority) c = static_cast<char>(tolower(static_cast<unsigned char>(c)));
+  const auto lower = [](char c) { return static_cast<char>(tolower(static_cast<unsigned char>(c))); };
+  std::transform(scheme.begin(), scheme.end(), scheme.begin(), lower);
+  std::transform(authority.begin(), authority.end(), authority.begin(), lower);
   // Add the default port, so that "host" and "host:443" compare equal.
   const size_t closeBracket = authority.rfind(']');
   const size_t colon = authority.rfind(':');
