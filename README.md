@@ -125,8 +125,8 @@ pio device monitor -e eminimal   # serial console
 
 For an 8 MB module, use `-e eminimal_8mb`.
 
-Always give the environment with `-e`. The default environment builds the CrossPoint firmware for a different
-chip.
+`eminimal` is the default environment, so `pio run` without `-e` also builds it. This repository builds firmware
+for e-Mini only.
 
 For partitions, release steps and troubleshooting, refer to
 [docs/eminimal/06-build-flash-release.md](docs/eminimal/06-build-flash-release.md).

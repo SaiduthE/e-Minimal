@@ -14,7 +14,7 @@ Two modes (mutually exclusive, one required):
                        can come from different branches.
 
 Common options:
-  --env ENV            PlatformIO build environment (default: "default")
+  --env ENV            PlatformIO build environment (default: "eminimal")
   --csv [FILE]         Output as CSV.  Without FILE, writes to stdout.
 
 Output is a human-readable table by default.  Use --csv for machine-readable
@@ -201,7 +201,7 @@ def main():
         help="One or more git refs to build (SHAs, branches, tags, HEAD~N, ...)",
     )
 
-    parser.add_argument("--env", default="default", help="PlatformIO environment (default: 'default')")
+    parser.add_argument("--env", default="eminimal", help="PlatformIO environment (default: 'eminimal')")
     parser.add_argument(
         "--csv", nargs="?", const="-", default=None, metavar="FILE",
         help="Output as CSV (default: stdout, or specify FILE)",

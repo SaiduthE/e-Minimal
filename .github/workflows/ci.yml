@@ -95,16 +95,6 @@ jobs:
         # Short board-specific names keep pull-request artifacts easy to identify.
         # release-eminimal.yml applies the published e-minimal-<version>-*.bin names.
         include:
-          - env: default
-            asset: firmware.bin
-          - env: sticky
-            asset: firmware-sticky.bin
-          - env: x4pro
-            asset: firmware-x4pro.bin
-          - env: x4c
-            asset: firmware-x4c.bin
-          - env: papermono
-            asset: firmware-papermono.bin
           - env: eminimal
             asset: firmware-eminimal.bin
           - env: eminimal_8mb
@@ -145,8 +135,8 @@ jobs:
       - name: Pin pioarduino core inside the platform penv
         run: |
           set -euo pipefail
-          # Envs with custom_sdkconfig (default, sticky) run a nested `pio run` from
-          # ~/.platformio/penv. The platform bootstraps that penv with an open-ended
+          # Envs with custom_sdkconfig run a nested `pio run` from ~/.platformio/penv.
+          # The e-mini envs do not use custom_sdkconfig now; keep this step as a guard. The platform bootstraps that penv with an open-ended
           # "pioarduino>=6.1.19", which now resolves to 6.2.0. That core wants
           # tool-scons 4.11.1 while platform 55.03.311 pins 4.8.1; the two keep
           # reinstalling over each other and the running SCons loses its package
