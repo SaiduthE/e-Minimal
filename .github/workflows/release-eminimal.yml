@@ -99,6 +99,9 @@ jobs:
       - name: Build eminimal firmware
         run: |
           set -euo pipefail
+          # Read the flash layout first: on this platform "pio project metadata"
+          # can clean the build folder, so it must not run after the build.
+          pio project metadata -e eminimal --json-output --json-output-path metadata.json > /dev/null
           pio run -e eminimal -j1
 
       - name: Package release images
@@ -119,7 +122,7 @@ jobs:
           #    PlatformIO. PlatformIO does not report the application offset
           #    here, so it is read from the app0 (ota_0) row of
           #    partitions_eminimal.csv, the slot boot_app0 selects.
-          pio project metadata -e eminimal --json-output --json-output-path metadata.json > /dev/null
+          #    metadata.json is written before the build (see that step).
           python3 - "$build/firmware.bin" partitions_eminimal.csv > merge-args.txt <<'PY'
           import csv, json, sys
           app, table = sys.argv[1], sys.argv[2]
@@ -140,6 +143,9 @@ jobs:
           print(offset, app)
           PY
           echo "Merging:"; cat merge-args.txt
+          while read -r _ path; do
+            test -f "$path" || { echo "::error::Missing flash image $path"; exit 1; }
+          done < merge-args.txt
           # shellcheck disable=SC2046
           esptool --chip esp32s3 merge-bin -o "dist/e-minimal-${VERSION}-full.bin" $(cat merge-args.txt)
 
