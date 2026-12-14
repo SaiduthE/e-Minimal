@@ -28,8 +28,8 @@ class SdFirmwareUpdateActivity : public Activity {
     FAILED,
   };
 
-  // stagedPath: an image already on the SD card (Wi-Fi push). It skips the picker, validates, asks for the same
-  // confirmation, flashes, deletes the file and restarts; declining finishes without flashing.
+  // stagedPath: an image already on the SD card, chosen by the caller. It skips the picker, validates, asks for the
+  // same confirmation, flashes, deletes the file and restarts; declining finishes without flashing.
   explicit SdFirmwareUpdateActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, bool recoveryMode = false,
                                     std::string stagedPath = {})
       : Activity("SdFirmwareUpdate", renderer, mappedInput),

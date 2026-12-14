@@ -177,7 +177,7 @@ void drawUndercover(const GfxRenderer& renderer, const GameSession& session, con
 
     char right[24];
     if (out) {
-      snprintf(right, sizeof(right), "out%s", game.isUndercover(seat) ? " - undercover" : "");
+      snprintf(right, sizeof(right), "out%s", game.isUndercover(seat) ? " - spy" : "");
     } else if (game.phase() == Undercover::Phase::Describe) {
       snprintf(right, sizeof(right), "%s", game.ready(seat) ? "ready" : "...");
     } else {

@@ -90,8 +90,10 @@ bool SdFirmwareUpdateActivity::validateFirmware() {
   // work since we only need the size bound for validation here.
   const esp_partition_t* dest = esp_ota_get_next_update_partition(nullptr);
   if (!dest) {
+    // Single-slot layouts (partitions_eminimal_8mb.csv) have no second app
+    // partition to write into, so they can only be updated over USB.
     LOG_ERR("FW", "no next-update partition available");
-    errorMessage = tr(STR_INVALID_FIRMWARE);
+    errorMessage = tr(STR_FIRMWARE_USB_ONLY);
     return false;
   }
   const size_t partitionLimit = dest->size;
