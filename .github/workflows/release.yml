@@ -12,6 +12,8 @@ permissions:
 
 jobs:
   build-release:
+    # e-Minimal releases (tags eminimal-v*) are built by release-eminimal.yml.
+    if: ${{ !startsWith(github.event.release.tag_name, 'eminimal-') }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
