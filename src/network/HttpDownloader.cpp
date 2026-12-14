@@ -6,6 +6,8 @@
 #include <base64.h>
 #include <esp_wifi.h>
 
+#include <algorithm>
+#include <cctype>
 #include <functional>
 #include <string>
 
@@ -46,6 +48,38 @@ bool isRedirect(int status) {
   return status == 301 || status == 302 || status == 303 || status == 307 || status == 308;
 }
 
+// The origin of a URL: lower-case scheme, host and port, for example
+// "https://example.org:443". User info, path, query and fragment are dropped.
+// An empty string means the URL could not be read.
+std::string urlOrigin(const std::string& url) {
+  const size_t schemeEnd = url.find("://");
+  if (schemeEnd == std::string::npos || schemeEnd == 0) return {};
+  std::string scheme = url.substr(0, schemeEnd);
+  const size_t authStart = schemeEnd + 3;
+  size_t authEnd = url.find_first_of("/?#", authStart);
+  if (authEnd == std::string::npos) authEnd = url.size();
+  std::string authority = url.substr(authStart, authEnd - authStart);
+  const size_t at = authority.rfind('@');
+  if (at != std::string::npos) authority.erase(0, at + 1);
+  if (authority.empty()) return {};
+  const auto lower = [](char c) { return static_cast<char>(tolower(static_cast<unsigned char>(c))); };
+  std::transform(scheme.begin(), scheme.end(), scheme.begin(), lower);
+  std::transform(authority.begin(), authority.end(), authority.begin(), lower);
+  // Add the default port, so that "host" and "host:443" compare equal.
+  const size_t closeBracket = authority.rfind(']');
+  const size_t colon = authority.rfind(':');
+  const bool hasPort = colon != std::string::npos && (closeBracket == std::string::npos || colon > closeBracket);
+  if (!hasPort) authority += scheme == "https" ? ":443" : scheme == "http" ? ":80" : "";
+  return scheme + "://" + authority;
+}
+
+// Send the login only to the origin that it was given for. A redirect to
+// another host, another port or from https to http does not get it.
+bool sameOrigin(const std::string& a, const std::string& b) {
+  const std::string originA = urlOrigin(a);
+  return !originA.empty() && originA == urlOrigin(b);
+}
+
 // OtaUpdater.cpp already disables WiFi power-save for firmware downloads, but
 // OPDS feed/book fetches never did despite being able to run just as long for
 // a large category. Modem sleep periodically powers the radio down between
@@ -81,7 +115,7 @@ HttpDownloader::DownloadError runGetWolf(const std::string& startUrl, const std:
     // append a second User-Agent header, which strict servers reject (aiohttp
     // answers 400 "Duplicate 'User-Agent' header found").
     http.setUserAgent("CrossPoint-ESP32-" CROSSPOINT_VERSION);
-    if (!username.empty() && !password.empty()) {
+    if (!username.empty() && !password.empty() && sameOrigin(startUrl, url)) {
       const std::string credentials = username + ":" + password;
       const String encoded = base64::encode(credentials.c_str());
       http.addHeader("Authorization", std::string("Basic ") + encoded.c_str());
@@ -165,7 +199,9 @@ HttpDownloader::DownloadError runGet(const std::string& url, const std::string& 
   }
 
   esp_http_client_set_header(client, "User-Agent", "CrossPoint-ESP32-" CROSSPOINT_VERSION);
+  bool sendsAuth = false;
   if (!username.empty() && !password.empty()) {
+    sendsAuth = true;
     // Preemptive Basic auth, like the prior addHeader; don't wait for a 401.
     const std::string credentials = username + ":" + password;
     const String header = "Basic " + base64::encode(credentials.c_str());
@@ -185,6 +221,14 @@ HttpDownloader::DownloadError runGet(const std::string& url, const std::string& 
   int status = esp_http_client_get_status_code(client);
   for (int hop = 0; isRedirect(status) && hop < MAX_REDIRECTS; ++hop) {
     if (esp_http_client_set_redirection(client) != ESP_OK) break;
+    if (sendsAuth) {
+      // Send the login only to the origin that it was given for.
+      char next[512] = {};
+      if (esp_http_client_get_url(client, next, sizeof(next)) != ESP_OK || !sameOrigin(url, next)) {
+        esp_http_client_delete_header(client, "Authorization");
+        sendsAuth = false;
+      }
+    }
     esp_http_client_close(client);
     err = esp_http_client_open(client, 0);
     if (err != ESP_OK) {
