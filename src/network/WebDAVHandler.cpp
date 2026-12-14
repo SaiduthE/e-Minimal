@@ -640,6 +640,13 @@ void WebDAVHandler::handleCopy(WebServer& s) {
     return;
   }
 
+  // Writing over a file that exists needs Full access, as PUT does. Upload
+  // access can only add new files.
+  if (dstExists && !gate.allow(gate.ctx, WebAccess::Modify, true)) {
+    srcFile.close();
+    return;
+  }
+
   if (dstExists) {
     Storage.remove(dstPath.c_str());
   }

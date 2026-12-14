@@ -21,7 +21,8 @@ void WebSession::begin() {
   snprintf(codeText, sizeof(codeText), "%06u", static_cast<unsigned>(esp_random() % 1000000U));
 
   options.requireCode = SETTINGS.webAccessCode != 0;
-  options.accessLevel = SETTINGS.webAccessLevel <= 2 ? SETTINGS.webAccessLevel : 0;
+  // 0 Full, 1 Upload only, 2 Read only. A value out of range gets the most restricted level.
+  options.accessLevel = SETTINGS.webAccessLevel <= 2 ? SETTINGS.webAccessLevel : 2;
   options.webdav = SETTINGS.webDav != 0;
   options.discovery = SETTINGS.networkAnnounce != 0;
 
