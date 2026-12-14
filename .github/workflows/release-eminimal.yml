@@ -1,0 +1,220 @@
+name: Release e-Minimal
+
+# Builds the eminimal firmware and attaches it to a draft GitHub Release.
+#
+# To release: set [eminimal] version in platformio.ini, merge, then push a tag
+# named eminimal-v<version> (for example eminimal-v1.1.0) on that commit. The
+# workflow checks that the tag matches platformio.ini, builds, and creates a
+# draft release with the images. Nothing is public until the draft is published.
+#
+# A pull request that edits this file runs the build and packaging only, so a
+# change here can be checked without making a release.
+
+on:
+  push:
+    tags:
+      - 'eminimal-v*'
+  pull_request:
+    paths:
+      - '.github/workflows/release-eminimal.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-eminimal-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build eminimal release images
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive
+
+      - name: Read and check version
+        id: version
+        run: |
+          set -euo pipefail
+          # The fork's own version lives in the [eminimal] section; the first
+          # "version =" line in the file belongs to another section.
+          configured="$(awk '
+            /^\[/ { in_section = ($0 == "[eminimal]"); next }
+            in_section && /^version[[:space:]]*=/ { sub(/^version[[:space:]]*=[[:space:]]*/, ""); print; exit }
+          ' platformio.ini)"
+          if [ -z "$configured" ]; then
+            echo "::error::No version found in the [eminimal] section of platformio.ini"
+            exit 1
+          fi
+          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            tag_version="${GITHUB_REF_NAME#eminimal-v}"
+            if [ "$tag_version" != "$configured" ]; then
+              echo "::error::Tag $GITHUB_REF_NAME does not match [eminimal] version $configured in platformio.ini"
+              exit 1
+            fi
+          fi
+          echo "version=$configured" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          version: "latest"
+          enable-cache: false
+
+      - name: Install PlatformIO Core and esptool
+        run: |
+          uv pip install --system -U https://github.com/pioarduino/platformio-core/archive/refs/tags/v6.1.19.zip
+          # Same pins as ci.yml: platform-espressif32's builder imports these unconditionally.
+          uv pip install --system -U "littlefs-python>=0.16.0" "fatfs-ng>=0.1.14" "pyyaml>=6.0.2" \
+            "rich-click>=1.8.6" "zopfli>=0.2.2" "intelhex>=2.3.0" "rich>=14.0.0" "urllib3<2" \
+            "cryptography>=45.0.3" "certifi>=2025.8.3" "ecdsa>=0.19.1" "bitstring>=4.3.1" \
+            "reedsolo>=1.5.3,<1.8" "esp-idf-size>=2.0.0" "esp-coredump>=1.14.0"
+          # Used only to merge the USB flash image.
+          uv pip install --system "esptool>=5,<6"
+
+      - name: Cache PlatformIO packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.platformio
+          key: pio-v3-${{ runner.os }}-eminimal-${{ hashFiles('platformio.ini') }}
+          restore-keys: pio-v3-${{ runner.os }}-eminimal-
+
+      - name: Pin pioarduino core inside the platform penv
+        run: |
+          set -euo pipefail
+          # See the matching step in ci.yml and
+          # https://github.com/pioarduino/platform-espressif32/issues/529
+          pio pkg install -e eminimal
+          uv pip install --python ~/.platformio/penv/bin/python "pioarduino==6.1.19"
+          ~/.platformio/penv/bin/pio --version
+
+      - name: Build eminimal firmware
+        run: |
+          set -euo pipefail
+          # Read the flash layout first: on this platform "pio project metadata"
+          # can clean the build folder, so it must not run after the build.
+          pio project metadata -e eminimal --json-output --json-output-path metadata.json > /dev/null
+          pio run -e eminimal -j1
+
+      - name: Package release images
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          build=.pio/build/eminimal
+
+          # 1. Update image: the application alone, for the SD Card Firmware
+          #    Update, Install Firmware over Wi-Fi, and recovery mode.
+          cp "$build/firmware.bin" "dist/e-minimal-${VERSION}-update.bin"
+
+          # 2. Full image: bootloader, partition table, boot_app0 and the
+          #    application merged into one file, written at 0x0 over USB.
+          #    Bootloader, partition table and boot_app0 offsets come from
+          #    PlatformIO. PlatformIO does not report the application offset
+          #    here, so it is read from the app0 (ota_0) row of
+          #    partitions_eminimal.csv, the slot boot_app0 selects.
+          #    metadata.json is written before the build (see that step).
+          python3 - "$build/firmware.bin" partitions_eminimal.csv > merge-args.txt <<'PY'
+          import csv, json, sys
+          app, table = sys.argv[1], sys.argv[2]
+          data = json.load(open("metadata.json"))["eminimal"]
+          extra = data.get("extra", {})
+          images = extra.get("flash_images") or []
+          if not images:
+              sys.exit("PlatformIO metadata has no flash_images")
+          offset = extra.get("application_offset")
+          if not offset:
+              rows = (r for r in csv.reader(open(table)) if r and not r[0].lstrip().startswith("#"))
+              apps = [r for r in rows if len(r) > 3 and r[1].strip() == "app" and r[2].strip() in ("ota_0", "factory")]
+              if not apps:
+                  sys.exit("No ota_0 or factory app partition in " + table)
+              offset = apps[0][3].strip()
+          for image in images:
+              print(image["offset"], image["path"])
+          print(offset, app)
+          PY
+          echo "Merging:"; cat merge-args.txt
+          while read -r _ path; do
+            test -f "$path" || { echo "::error::Missing flash image $path"; exit 1; }
+          done < merge-args.txt
+          # shellcheck disable=SC2046
+          esptool --chip esp32s3 merge-bin -o "dist/e-minimal-${VERSION}-full.bin" $(cat merge-args.txt)
+
+          (cd dist && sha256sum ./*.bin | sed 's# \./# #' > SHA256SUMS.txt)
+          cat dist/SHA256SUMS.txt
+          {
+            echo "## e-Minimal ${VERSION} release images"
+            echo '```'
+            cat dist/SHA256SUMS.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload release images
+        uses: actions/upload-artifact@v6
+        with:
+          name: e-minimal-release-images
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
+  draft-release:
+    name: Create draft release
+    if: github.event_name == 'push'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download release images
+        uses: actions/download-artifact@v4
+        with:
+          name: e-minimal-release-images
+          path: dist
+
+      - name: Write release notes
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          set -euo pipefail
+          {
+            echo "e-Minimal ${VERSION}, an e-reader firmware for the e-Minimal 7.8\" device (ESP32-S3 N16R8 with a Waveshare IT8951 panel)."
+            echo
+            echo "## Files"
+            echo
+            echo "- \`e-minimal-${VERSION}-update.bin\`: for a device that already runs e-Minimal. Copy it to the SD card and use Settings > SD Card Firmware Update, or send it with Install Firmware over Wi-Fi."
+            echo "- \`e-minimal-${VERSION}-full.bin\`: for a first install over USB. It holds the bootloader, partition table and firmware, written at offset 0x0:"
+            echo
+            echo '  ```'
+            echo "  esptool --chip esp32s3 write-flash 0x0 e-minimal-${VERSION}-full.bin"
+            echo '  ```'
+            echo
+            echo "- \`SHA256SUMS.txt\`: checksums. The update screen on the device shows the start of the SHA-256, so you can compare it before you confirm."
+            echo
+            echo "Images are not signed."
+            echo
+            echo "## Changes"
+            echo
+            echo "_Add the changes and known issues here before publishing._"
+          } > notes.md
+
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --verify-tag \
+            --draft \
+            --title "e-Minimal ${VERSION}" \
+            --notes-file notes.md
