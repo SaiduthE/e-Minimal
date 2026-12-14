@@ -38,3 +38,6 @@ The licences below are those stated by each project. Check the component itself 
 The party games implement well-known game mechanics under their own names: Find the Spy, Code Spies, War Ships
 and Ludo. Some source file names and code identifiers still use older working names. Players do not see them.
 The games are not affiliated with the owners of any other game.
+
+The word lists for Code Spies and Find the Spy (`lib/PartyGames/WordBank.cpp`) were written for this project and
+are under its MIT licence.

@@ -4,7 +4,7 @@
 
 namespace party {
 
-// Word data for Codenames tiles and Undercover rounds.
+// Word data for Code Spies tiles and Find the Spy rounds.
 //
 // Stored as fixed-stride character arrays rather than arrays of pointers: a
 // pointer table would add four bytes plus a relocation per entry in DRAM, while

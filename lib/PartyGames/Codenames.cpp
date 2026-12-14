@@ -45,7 +45,7 @@ bool sameWordForm(const char* clue, const char* word) {
 void Codenames::start(const uint8_t playerCount, Rng& rng) {
   count_ = playerCount > MAX_PLAYERS ? MAX_PLAYERS : playerCount;
 
-  // Distinct words: rejection sampling over 25 draws from a ~380 word bank is a
+  // Distinct words: rejection sampling over 25 draws from a ~360 word bank is a
   // few hundred comparisons, cheaper than shuffling the whole bank.
   const uint16_t bank = words::codeWordCount();
   for (uint8_t i = 0; i < TILES; i++) {
