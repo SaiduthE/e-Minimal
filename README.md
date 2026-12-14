@@ -1,5 +1,7 @@
 # e-Minimal firmware
 
+[![Support e-Minimal on Ko-fi](https://img.shields.io/badge/Ko--fi-Support%20e--Minimal-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/saiduth)
+
 e-Minimal is open-source firmware for a home-built e-ink reader. The reader uses an ESP32-S3 and a 7.8" e-ink
 panel (1872 x 1404) with an IT8951 controller.
 
