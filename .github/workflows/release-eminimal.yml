@@ -1,6 +1,7 @@
 name: Release e-Minimal
 
-# Builds the eminimal firmware and attaches it to a draft GitHub Release.
+# Builds the eminimal firmware (16 MB and 8 MB flash) and attaches it to a
+# draft GitHub Release.
 #
 # To release: set [eminimal] version in platformio.ini, merge, then push a tag
 # named eminimal-v<version> (for example eminimal-v1.1.0) on that commit. The
@@ -99,10 +100,17 @@ jobs:
       - name: Build eminimal firmware
         run: |
           set -euo pipefail
-          # Read the flash layout first: on this platform "pio project metadata"
-          # can clean the build folder, so it must not run after the build.
-          pio project metadata -e eminimal --json-output --json-output-path metadata.json > /dev/null
-          pio run -e eminimal -j1
+          # Two builds of the same firmware: eminimal (16 MB flash, two app
+          # slots) and eminimal_8mb (8 MB flash, one app slot).
+          # Read the flash layouts first: on this platform "pio project
+          # metadata" can clean the build folder, so it must not run after a
+          # build.
+          for env in eminimal eminimal_8mb; do
+            pio project metadata -e "$env" --json-output --json-output-path "metadata-$env.json" > /dev/null
+          done
+          for env in eminimal eminimal_8mb; do
+            pio run -e "$env" -j1
+          done
 
       - name: Package release images
         env:
@@ -110,27 +118,30 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p dist
-          build=.pio/build/eminimal
 
-          # 1. Update image: the application alone, for the SD Card Firmware
-          #    Update, Install Firmware over Wi-Fi, and recovery mode.
-          cp "$build/firmware.bin" "dist/e-minimal-${VERSION}-update.bin"
-
+          # For each build:
+          # 1. Update image: the application alone. On 16 MB it is for the SD
+          #    Card Firmware Update and recovery mode. On 8 MB it is written at
+          #    0x10000 over USB.
           # 2. Full image: bootloader, partition table, boot_app0 and the
           #    application merged into one file, written at 0x0 over USB.
           #    Bootloader, partition table and boot_app0 offsets come from
           #    PlatformIO. PlatformIO does not report the application offset
-          #    here, so it is read from the app0 (ota_0) row of
-          #    partitions_eminimal.csv, the slot boot_app0 selects.
-          #    metadata.json is written before the build (see that step).
-          python3 - "$build/firmware.bin" partitions_eminimal.csv > merge-args.txt <<'PY'
+          #    here, so it is read from the app0 (ota_0) row of the partition
+          #    table, the slot boot_app0 selects.
+          #    The metadata files are written before the builds (see that step).
+          package() {
+            local env="$1" table="$2" suffix="$3"
+            local build=".pio/build/$env"
+            cp "$build/firmware.bin" "dist/e-minimal-${VERSION}${suffix}-update.bin"
+            python3 - "$env" "$build/firmware.bin" "$table" > "merge-args-$env.txt" <<'PY'
           import csv, json, sys
-          app, table = sys.argv[1], sys.argv[2]
-          data = json.load(open("metadata.json"))["eminimal"]
+          env, app, table = sys.argv[1], sys.argv[2], sys.argv[3]
+          data = json.load(open(f"metadata-{env}.json"))[env]
           extra = data.get("extra", {})
           images = extra.get("flash_images") or []
           if not images:
-              sys.exit("PlatformIO metadata has no flash_images")
+              sys.exit(f"PlatformIO metadata for {env} has no flash_images")
           offset = extra.get("application_offset")
           if not offset:
               rows = (r for r in csv.reader(open(table)) if r and not r[0].lstrip().startswith("#"))
@@ -142,12 +153,15 @@ jobs:
               print(image["offset"], image["path"])
           print(offset, app)
           PY
-          echo "Merging:"; cat merge-args.txt
-          while read -r _ path; do
-            test -f "$path" || { echo "::error::Missing flash image $path"; exit 1; }
-          done < merge-args.txt
-          # shellcheck disable=SC2046
-          esptool --chip esp32s3 merge-bin -o "dist/e-minimal-${VERSION}-full.bin" $(cat merge-args.txt)
+            echo "Merging $env:"; cat "merge-args-$env.txt"
+            while read -r _ path; do
+              test -f "$path" || { echo "::error::Missing flash image $path"; exit 1; }
+            done < "merge-args-$env.txt"
+            # shellcheck disable=SC2046
+            esptool --chip esp32s3 merge-bin -o "dist/e-minimal-${VERSION}${suffix}-full.bin" $(cat "merge-args-$env.txt")
+          }
+          package eminimal partitions_eminimal.csv ""
+          package eminimal_8mb partitions_eminimal_8mb.csv "-8mb"
 
           (cd dist && sha256sum ./*.bin | sed 's# \./# #' > SHA256SUMS.txt)
           cat dist/SHA256SUMS.txt
@@ -187,18 +201,30 @@ jobs:
         run: |
           set -euo pipefail
           {
-            echo "e-Minimal ${VERSION}, an e-reader firmware for the e-Minimal 7.8\" device (ESP32-S3 N16R8 with a Waveshare IT8951 panel)."
+            echo "e-Minimal ${VERSION}, an e-reader firmware for an ESP32-S3 with a 7.8\" Waveshare IT8951 e-paper panel."
             echo
-            echo "## Files"
+            echo "## Which files to use"
             echo
-            echo "- \`e-minimal-${VERSION}-update.bin\`: for a device that already runs e-Minimal. Copy it to the SD card and use Settings > SD Card Firmware Update, or send it with Install Firmware over Wi-Fi."
-            echo "- \`e-minimal-${VERSION}-full.bin\`: for a first install over USB. It holds the bootloader, partition table and firmware, written at offset 0x0:"
+            echo "Use the files that agree with the flash size of your ESP32-S3 module. The module name shows the size: N16R8 has 16 MB flash, N8R8 has 8 MB flash. Both need 8 MB of octal PSRAM."
             echo
-            echo '  ```'
-            echo "  esptool --chip esp32s3 write-flash 0x0 e-minimal-${VERSION}-full.bin"
-            echo '  ```'
+            echo "| Module | First install over USB | Update |"
+            echo "|---|---|---|"
+            echo "| 16 MB flash (N16R8) | \`e-minimal-${VERSION}-full.bin\` at 0x0 | \`e-minimal-${VERSION}-update.bin\` on the SD card |"
+            echo "| 8 MB flash (N8R8) | \`e-minimal-${VERSION}-8mb-full.bin\` at 0x0 | \`e-minimal-${VERSION}-8mb-update.bin\` at 0x10000 over USB |"
             echo
-            echo "- \`SHA256SUMS.txt\`: checksums. The update screen on the device shows the start of the SHA-256, so you can compare it before you confirm."
+            echo "First install (it replaces everything in flash; your books and settings on the SD card stay):"
+            echo
+            echo '```'
+            echo "esptool --chip esp32s3 write-flash 0x0 e-minimal-${VERSION}-full.bin"
+            echo '```'
+            echo
+            echo "Update on 16 MB: copy the update file to the SD card. On the device, open Global Settings > Display & System > SD Card Firmware Update and select the file. The device shows the start of the SHA-256. Compare it with \`SHA256SUMS.txt\` before you confirm."
+            echo
+            echo "Update on 8 MB: the 8 MB layout has one firmware slot, so it has no SD card update. Write the update file over USB:"
+            echo
+            echo '```'
+            echo "esptool --chip esp32s3 write-flash 0x10000 e-minimal-${VERSION}-8mb-update.bin"
+            echo '```'
             echo
             echo "Images are not signed."
             echo

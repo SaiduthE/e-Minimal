@@ -5,7 +5,7 @@ Contributions are welcome: bug reports, fixes, new dashboard tiles, new games, d
 ## Where a change belongs
 
 - **Specific to e-Minimal** (the IT8951 display, the five-key controls, dashboard, Game Night, phone setup,
-  firmware install): here.
+  firmware update from the SD card): here.
 - **General reader behaviour** (EPUB rendering, fonts, library, file transfer): consider sending it to
   [CrossPoint Reader](https://github.com/crosspoint-reader/crosspoint-reader) first. The fix then reaches
   more devices, and this fork picks it up from upstream.

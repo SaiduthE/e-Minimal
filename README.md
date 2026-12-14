@@ -1,47 +1,58 @@
 # e-Minimal firmware
 
-Open-source firmware for **e-Minimal**, a home-built 7.8" e-ink reader based on an ESP32-S3.
+e-Minimal is open-source firmware for a home-built e-ink reader. The reader uses an ESP32-S3 and a 7.8" e-ink
+panel (1872 x 1404) with an IT8951 controller.
 
-It is a fork of [CrossPoint Reader](https://github.com/crosspoint-reader/crosspoint-reader), the community
-e-reader firmware. CrossPoint supplies the reading engine, the user interface and the web tools. This fork
-adds support for the e-Minimal hardware and a few features of its own.
+This firmware is based on [CrossPoint Reader](https://github.com/crosspoint-reader/crosspoint-reader). Refer to
+[Acknowledgements](#acknowledgements).
 
-> Not affiliated with or endorsed by the CrossPoint Reader project, Xteink or Waveshare.
+e-Minimal is not affiliated with or endorsed by the CrossPoint Reader project, Xteink or Waveshare.
 
-## What it does
+## Features
 
-**From CrossPoint**
+From CrossPoint:
 
-- Reads EPUB 2/3, XTC/XTCH, TXT and Markdown from a microSD card, with hyphenation, kerning, bookmarks,
-  footnotes, dictionary lookup and custom fonts.
-- A library with covers, recent books, series and genre views.
-- File transfer from a phone or computer over Wi-Fi (web page, WebDAV), and OPDS catalogues.
+- Read EPUB 2 and 3, XTC and XTCH, TXT and Markdown files from a microSD card.
+- Use hyphenation, kerning, bookmarks, footnotes, dictionary lookup and custom fonts.
+- Find books in a library with covers, recent books, series and genre views.
+- Send files from a phone or a computer over Wi-Fi (web page or WebDAV).
+- Read OPDS catalogues.
 
-**Added by this fork**
+Added by e-Minimal:
 
-- **The e-Minimal board**: ESP32-S3 with a 1872 x 1404 panel driven through an IT8951 controller, including
-  an IT8951 driver with partial updates and automatic waveform selection.
-- **Five-key control**: four keys under the screen plus a power key, with a power menu and an app switcher.
-- **Dashboard**: a screen of tiles (date, weather, to-do list, pictures) that refreshes on a timer and
-  sleeps between updates.
-- **Game Night**: party games where the reader is the shared board and each player's phone is a private
-  hand, joined by scanning a QR code. No internet needed.
-- **Phone-assisted setup**: Wi-Fi setup and text entry from a phone, since the device has no keyboard.
-- **Firmware install over Wi-Fi or from the SD card**, with a confirmation on the device.
-- **Web access control**: an access code and access levels for the file-transfer pages.
+- **Display driver:** an IT8951 driver with partial updates and automatic waveform selection.
+- **Five keys:** four keys below the screen and a power key, with a power menu and an app switcher.
+- **Dashboard:** a screen of tiles (date, weather, to-do list, pictures). It updates on a timer and sleeps
+  between updates.
+- **Game Night:** party games. The reader is the shared board. Each player uses a phone as a private hand. The
+  players scan a QR code to join. The games do not need the internet.
+- **Phone setup:** set up Wi-Fi and enter text from a phone. The device has no keyboard.
+- **SD card update:** install a new firmware version from the SD card. The device shows a confirm screen first.
+- **Web access control:** an access code and access levels for the file transfer pages.
 
 ## Hardware
 
-The firmware targets the parts below. The custom circuit board and the case of the finished device are not
-published; the firmware runs the same on a development board wired as shown.
-
-| Part | Used here |
+| Part | Requirement |
 |---|---|
-| MCU | ESP32-S3-WROOM-1 **N16R8** (16 MB flash, 8 MB octal PSRAM), for example an ESP32-S3-DevKitC-1 |
+| MCU | ESP32-S3 module with 8 MB octal PSRAM: **N16R8** (16 MB flash) or **N8R8** (8 MB flash). Example: ESP32-S3-DevKitC-1 |
 | Display | 7.8" e-ink panel, 1872 x 1404, with an IT8951 controller board (SPI) |
-| Storage | microSD on the SDMMC pins (1-bit) |
-| Keys | Five push buttons to ground |
-| Battery (optional) | LiPo with a MAX17048 fuel gauge on I2C |
+| Storage | microSD card on the SDMMC pins (1-bit mode) |
+| Keys | Five push buttons, each connected to ground |
+| Battery (optional) | LiPo cell with a MAX17048 fuel gauge on I2C |
+
+Do not use a module with less than 8 MB of PSRAM. Do not use a module with quad PSRAM (for example N8R2).
+
+The flash size sets which build to use:
+
+| Flash | Build | Updates |
+|---|---|---|
+| 16 MB (N16R8) | `eminimal` | From the SD card, or over USB |
+| 8 MB (N8R8) | `eminimal_8mb` | Over USB only |
+
+The firmware is approximately 4.9 MB. A 16 MB flash holds two copies, so the device can install an update from
+the SD card. An 8 MB flash holds one copy only, so you must update it over USB.
+
+### Pin connections
 
 | Signal | GPIO | | Signal | GPIO |
 |---|---|---|---|---|
@@ -54,32 +65,89 @@ published; the firmware runs the same on a development board wired as shown.
 | Display power enable | 39 | | SD power switch | 21 |
 | Fuel gauge SDA / SCL | 41 / 42 | | USB detect | 9 |
 
-GPIO 33 to 37 are used by the PSRAM and must stay free. The full table with notes is in
+Keep GPIO 33 to 37 free. The PSRAM uses these pins. For the full table with notes, refer to
 [docs/eminimal/01-system-overview.md](docs/eminimal/01-system-overview.md).
 
-## Build and flash
+## Install
+
+Get the files from the [Releases](https://github.com/SaiduthE/e-Minimal/releases) page. Use the files for your
+flash size.
+
+| File | Use |
+|---|---|
+| `e-minimal-<version>-full.bin` | First install on a 16 MB module, over USB |
+| `e-minimal-<version>-update.bin` | Update on a 16 MB module, from the SD card |
+| `e-minimal-<version>-8mb-full.bin` | First install on an 8 MB module, over USB |
+| `e-minimal-<version>-8mb-update.bin` | Update on an 8 MB module, over USB |
+| `SHA256SUMS.txt` | Checksums of the files |
+
+### First install over USB
+
+1. Install [esptool](https://docs.espressif.com/projects/esptool/).
+2. Connect the board to the computer with a USB cable.
+3. Write the full file at address 0x0:
+
+   ```sh
+   esptool --chip esp32s3 write-flash 0x0 e-minimal-<version>-full.bin
+   ```
+
+The full file replaces all data in the flash. Your books and settings on the SD card do not change.
+
+### Update from the SD card (16 MB only)
+
+1. Copy the update file to the SD card.
+2. On the device, open **Global Settings > Display & System > SD Card Firmware Update**.
+3. Select the file.
+4. Compare the SHA-256 on the screen with the value in `SHA256SUMS.txt`.
+5. Confirm the update.
+
+If the device does not start, use recovery mode: hold **Up** and press **Power**. Then select the file.
+
+### Update over USB (8 MB)
+
+Write the update file at address 0x10000:
+
+```sh
+esptool --chip esp32s3 write-flash 0x10000 e-minimal-<version>-8mb-update.bin
+```
+
+## Build from source
 
 You need [PlatformIO](https://platformio.org/) and git.
 
 ```sh
 git clone --recursive https://github.com/SaiduthE/e-Minimal.git
 cd e-Minimal
-pio run -e eminimal              # build
-pio run -e eminimal -t upload    # build and flash over USB
+pio run -e eminimal              # build for 16 MB flash
+pio run -e eminimal -t upload    # build and write over USB
 pio device monitor -e eminimal   # serial console
 ```
 
-Always pass `-e eminimal`. The default environment builds upstream's firmware for a different chip.
-Details, partitions and troubleshooting are in
+For an 8 MB module, use `-e eminimal_8mb`.
+
+Always give the environment with `-e`. The default environment builds the CrossPoint firmware for a different
+chip.
+
+For partitions, release steps and troubleshooting, refer to
 [docs/eminimal/06-build-flash-release.md](docs/eminimal/06-build-flash-release.md).
+
+## Known limits
+
+- The firmware images are not signed. The confirm screen and the SHA-256 are the only checks.
+- The firmware does not verify HTTPS certificates (weather, OPDS and font downloads).
+- Saved passwords on the SD card are obfuscated, not encrypted.
+
+For the full list, refer to [docs/eminimal/TECH_DEBT.md](docs/eminimal/TECH_DEBT.md).
 
 ## Documentation
 
-| For | Read |
+| Topic | Document |
 |---|---|
-| Using the device | [USER_GUIDE.md](USER_GUIDE.md), [docs/eminimal-controls.md](docs/eminimal-controls.md), [docs/party-games.md](docs/party-games.md) |
-| Understanding the code | [docs/eminimal/](docs/eminimal/README.md): system overview, display pipeline, application framework, dashboard and games, network and storage, build and release |
-| Contributing | [CONTRIBUTING.md](CONTRIBUTING.md) |
+| Keys and menus | [docs/eminimal-controls.md](docs/eminimal-controls.md) |
+| Party games | [docs/party-games.md](docs/party-games.md) |
+| Reader features from CrossPoint | [USER_GUIDE.md](USER_GUIDE.md) (written for the CrossPoint devices) |
+| How the code works | [docs/eminimal/](docs/eminimal/README.md) |
+| How to contribute | [CONTRIBUTING.md](CONTRIBUTING.md) |
 
 ## Repository layout
 
@@ -88,19 +156,29 @@ Details, partitions and troubleshooting are in
 | `src/` | The application: activities (screens), stores, network servers |
 | `lib/` | Libraries: EPUB engine, renderer, fonts, HAL, party-game engines |
 | `freeink-sdk/` | Submodule: display, input, storage and board support (a fork of FreeInk SDK) |
-| `docs/eminimal/` | Developer documentation for this fork |
-| `docs/` | Upstream's user and format documentation |
+| `docs/eminimal/` | Developer documentation for e-Minimal |
+| `docs/` | CrossPoint user and file format documentation |
 | `scripts/` | Build-time generators (web pages, fonts, translations) |
 | `test/` | Host unit tests |
 
-## Relationship to upstream
+## Acknowledgements
 
-The fork is based on CrossPoint's `develop` branch and keeps upstream's files in place so changes can be
-brought across. `GOVERNANCE.md`, `SCOPE.md`, `ROADMAP.md` and `AGENTS.md` are upstream's documents and
-describe the upstream project, not this fork. Fixes that are not specific to e-Minimal are better sent to
-[CrossPoint](https://github.com/crosspoint-reader/crosspoint-reader) directly.
+e-Minimal is built on the work of these projects. Each project uses the MIT licence.
+
+- [CrossPoint Reader](https://github.com/crosspoint-reader/crosspoint-reader): the reading engine, the user
+  interface and the web tools. e-Minimal started as a fork of the CrossPoint `develop` branch.
+- FreeInk SDK: board profiles, display drivers, input and power. The `freeink-sdk/` submodule is a fork of it
+  ([SaiduthE/freeink-sdk](https://github.com/SaiduthE/freeink-sdk)). Its own `NOTICE` names the original
+  authors.
+
+e-Minimal keeps some CrossPoint files, so that changes from CrossPoint can come across easily. `AGENTS.md` and
+`USER_GUIDE.md` are CrossPoint documents. If a problem is not specific to e-Minimal (for example EPUB layout or
+fonts), report it to CrossPoint.
+
+For third-party components and their licences, refer to [NOTICE.md](NOTICE.md).
 
 ## Licence
 
-MIT. See [LICENSE](LICENSE) and [NOTICE.md](NOTICE.md) for attribution and third-party components.
-The hardware design files of the device are not part of this repository and are not published.
+MIT. Refer to [LICENSE](LICENSE) and [NOTICE.md](NOTICE.md).
+
+The circuit board and case designs of the device are not in this repository.
