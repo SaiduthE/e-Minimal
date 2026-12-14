@@ -32,7 +32,3 @@ lib/EpdFont/scripts/output/
 /sdkconfig.*
 sdkconfig.sticky
 flake.*
-
-# Local notes, not part of the repository.
-/CLAUDE.md
-/docs/
