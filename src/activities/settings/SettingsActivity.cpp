@@ -8,6 +8,7 @@
 #include <Logging.h>
 #include <Memory.h>
 #include <WiFi.h>
+#include <esp_ota_ops.h>
 
 #include <algorithm>
 #include <cstdio>
@@ -39,7 +40,6 @@
 #include "SleepScreenSettingsActivity.h"
 #include "StatusBarSettingsActivity.h"
 #include "TextSettingsActivity.h"
-#include "activities/network/FirmwareInstallActivity.h"
 #include "activities/network/WifiSelectionActivity.h"
 #include "activities/util/IntervalSelectionActivity.h"
 #include "components/UITheme.h"
@@ -52,6 +52,10 @@
 namespace fui = freeink::ui;
 
 namespace {
+// An SD card update writes the image into the second app slot. A single-slot
+// layout (partitions_eminimal_8mb.csv) has none, so the row is hidden there.
+bool hasSecondAppSlot() { return esp_ota_get_next_update_partition(nullptr) != nullptr; }
+
 // Settings that left the flat Reader lists for a Global Settings sub-page
 // (Sleep Screen, Charge Badge): reached only through its Action row.
 constexpr int GLOBAL_SUB_PAGE = 2;
@@ -157,8 +161,9 @@ void SettingsActivity::rebuildSettingsLists() {
     // OtaUpdater only knows upstream's release assets; e-Minimal updates from the SD card.
     tabSettings[1].push_back(SettingInfo::Action(StrId::STR_CHECK_UPDATES, SettingAction::CheckForUpdates));
 #endif
-    tabSettings[1].push_back(SettingInfo::Action(StrId::STR_SD_FIRMWARE_UPDATE, SettingAction::SdFirmwareUpdate));
-    tabSettings[1].push_back(SettingInfo::Action(StrId::STR_WEB_FIRMWARE_INSTALL, SettingAction::WifiFirmwareInstall));
+    if (hasSecondAppSlot()) {
+      tabSettings[1].push_back(SettingInfo::Action(StrId::STR_SD_FIRMWARE_UPDATE, SettingAction::SdFirmwareUpdate));
+    }
     // After Time to Sleep and the other Power & Sleep rows.
     tabSettings[0].push_back(SettingInfo::Action(StrId::STR_SLEEP_SCREEN, SettingAction::SleepScreen));
     if (BoardConfig::isEMinimal78()) {
@@ -195,8 +200,9 @@ void SettingsActivity::rebuildSettingsLists() {
   // asset isn't published yet just report no update available.
   if (!globalMoved) {
     systemSettings.push_back(SettingInfo::Action(StrId::STR_CHECK_UPDATES, SettingAction::CheckForUpdates));
-    systemSettings.push_back(SettingInfo::Action(StrId::STR_SD_FIRMWARE_UPDATE, SettingAction::SdFirmwareUpdate));
-    systemSettings.push_back(SettingInfo::Action(StrId::STR_WEB_FIRMWARE_INSTALL, SettingAction::WifiFirmwareInstall));
+    if (hasSecondAppSlot()) {
+      systemSettings.push_back(SettingInfo::Action(StrId::STR_SD_FIRMWARE_UPDATE, SettingAction::SdFirmwareUpdate));
+    }
   }
   systemSettings.push_back(SettingInfo::Action(StrId::STR_KEYBOARD_LAYOUTS, SettingAction::KeyboardLayouts));
   if (!globalMoved) systemSettings.push_back(SettingInfo::Action(StrId::STR_ABOUT, SettingAction::About));
@@ -516,9 +522,6 @@ void SettingsActivity::toggleCurrentSetting() {
         break;
       case SettingAction::SdFirmwareUpdate:
         startActivityForResult(std::make_unique<SdFirmwareUpdateActivity>(renderer, mappedInput), resultHandler);
-        break;
-      case SettingAction::WifiFirmwareInstall:
-        startActivityForResult(std::make_unique<FirmwareInstallActivity>(renderer, mappedInput), resultHandler);
         break;
       case SettingAction::DownloadFonts:
         startActivityForResult(std::make_unique<FontDownloadActivity>(renderer, mappedInput),

@@ -10,9 +10,9 @@ namespace party {
 namespace {
 
 constexpr GameMeta kGames[GAME_COUNT] = {
-    {GameId::Undercover, "undercover", "Undercover", 3, MAX_PLAYERS},
-    {GameId::Codenames, "codenames", "Codenames", 4, MAX_PLAYERS},
-    {GameId::Battleship, "battleship", "Battleship", 2, 2},
+    {GameId::Undercover, "undercover", "Find the Spy", 3, MAX_PLAYERS},
+    {GameId::Codenames, "codenames", "Code Spies", 4, MAX_PLAYERS},
+    {GameId::Battleship, "battleship", "War Ships", 2, 2},
     {GameId::Ludo, "ludo", "Ludo", 2, 4},
 };
 

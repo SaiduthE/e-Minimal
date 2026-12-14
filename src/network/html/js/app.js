@@ -1,4 +1,4 @@
-/* e-Minimal web UI shell — see docs/web-ui.md */
+/* e-Minimal web UI shell */
 
 /* Session. The reader hands out a cookie (ems) after the access code; a 401 anywhere means the session is gone, and
    reloading lands on the login page (every page route answers it while signed out). The WebSocket cannot carry
