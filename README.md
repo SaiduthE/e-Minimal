@@ -321,6 +321,11 @@ If a problem is not specific to e-Minimal (for example EPUB layout or fonts), re
 
 For third-party components and their licences, refer to [NOTICE.md](NOTICE.md).
 
+## Support
+
+e-Minimal is free. If you want to support the work, you can donate on Ko-fi:
+[ko-fi.com/saiduth](https://ko-fi.com/saiduth).
+
 ## Licence
 
 MIT. Refer to [LICENSE](LICENSE) and [NOTICE.md](NOTICE.md).
