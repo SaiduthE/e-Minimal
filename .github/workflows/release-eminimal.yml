@@ -115,17 +115,26 @@ jobs:
 
           # 2. Full image: bootloader, partition table, boot_app0 and the
           #    application merged into one file, written at 0x0 over USB.
-          #    Offsets come from PlatformIO so they follow partitions_eminimal.csv.
-          pio project metadata -e eminimal --json-output --json-output-path metadata.json
-          python3 - "$build/firmware.bin" > merge-args.txt <<'PY'
-          import json, sys
-          app = sys.argv[1]
+          #    Bootloader, partition table and boot_app0 offsets come from
+          #    PlatformIO. PlatformIO does not report the application offset
+          #    here, so it is read from the app0 (ota_0) row of
+          #    partitions_eminimal.csv, the slot boot_app0 selects.
+          pio project metadata -e eminimal --json-output --json-output-path metadata.json > /dev/null
+          python3 - "$build/firmware.bin" partitions_eminimal.csv > merge-args.txt <<'PY'
+          import csv, json, sys
+          app, table = sys.argv[1], sys.argv[2]
           data = json.load(open("metadata.json"))["eminimal"]
           extra = data.get("extra", {})
           images = extra.get("flash_images") or []
+          if not images:
+              sys.exit("PlatformIO metadata has no flash_images")
           offset = extra.get("application_offset")
-          if not images or not offset:
-              sys.exit("PlatformIO metadata has no flash_images or application_offset")
+          if not offset:
+              rows = (r for r in csv.reader(open(table)) if r and not r[0].lstrip().startswith("#"))
+              apps = [r for r in rows if len(r) > 3 and r[1].strip() == "app" and r[2].strip() in ("ota_0", "factory")]
+              if not apps:
+                  sys.exit("No ota_0 or factory app partition in " + table)
+              offset = apps[0][3].strip()
           for image in images:
               print(image["offset"], image["path"])
           print(offset, app)
