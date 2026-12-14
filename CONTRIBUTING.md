@@ -20,8 +20,8 @@ Contributions are welcome: bug reports, fixes, new dashboard tiles, new games, d
    engines, parsers, stores) is covered by host unit tests and needs no device.
 2. Read [docs/eminimal/](docs/eminimal/README.md). Start with the system overview and the application
    framework. The dashboard and games document has step-by-step guides for adding a tile or a game.
-3. Read `CLAUDE.md` and `AGENTS.md` for the coding rules (memory use, rendering, logging). They apply to
-   people as much as to coding agents.
+3. Read `CLAUDE.md` for the coding rules (memory use, rendering, logging). They apply to people as much as
+   to coding agents.
 
 ## Making a change
 

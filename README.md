@@ -171,9 +171,9 @@ e-Minimal is built on the work of these projects. Each project uses the MIT lice
   ([SaiduthE/freeink-sdk](https://github.com/SaiduthE/freeink-sdk)). Its own `NOTICE` names the original
   authors.
 
-e-Minimal keeps some CrossPoint files, so that changes from CrossPoint can come across easily. `AGENTS.md` and
-`USER_GUIDE.md` are CrossPoint documents. If a problem is not specific to e-Minimal (for example EPUB layout or
-fonts), report it to CrossPoint.
+e-Minimal keeps some CrossPoint documents, so that changes from CrossPoint can come across easily. For
+example, `USER_GUIDE.md` is a CrossPoint document. If a problem is not specific to e-Minimal (for example EPUB
+layout or fonts), report it to CrossPoint.
 
 For third-party components and their licences, refer to [NOTICE.md](NOTICE.md).
 
