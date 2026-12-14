@@ -8,7 +8,6 @@ Copyright (c) 2025 CrossPoint Reader organization. The fork's changes are distri
 licence (see `LICENSE`).
 
 The fork is not affiliated with or endorsed by the CrossPoint Reader project, Xteink or Waveshare.
-Most of `USER_GUIDE.md` is the upstream project's document and describes the upstream project.
 
 ## What is open source and what is not
 
@@ -16,7 +15,6 @@ Most of `USER_GUIDE.md` is the upstream project's document and describes the ups
 |---|---|---|
 | Firmware, including the dashboard and the party games | this repository | Open source, MIT |
 | Display and board support SDK | `freeink-sdk/` submodule (a fork of FreeInk SDK) | Open source, MIT; see `freeink-sdk/NOTICE` |
-| Developer documentation | `docs/eminimal/` | Open source, MIT |
 | Circuit board design, case design, review material, bench notes and companion tools | not in this repository | Not published |
 
 ## Third-party components
@@ -38,6 +36,5 @@ The licences below are those stated by each project. Check the component itself 
 ## Game names
 
 The party games implement well-known game mechanics under their own names: Find the Spy, Code Spies, War Ships
-and Ludo. Some source files and identifiers still use the names of the games whose mechanics they follow
-(`Undercover`, `Codenames`, `Battleship`). Those names are trademarks or product names of their owners and are
-used only to describe the mechanics.
+and Ludo. Some source file names and code identifiers still use older working names. Players do not see them.
+The games are not affiliated with the owners of any other game.

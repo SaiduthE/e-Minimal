@@ -65,8 +65,7 @@ the SD card. An 8 MB flash holds one copy only, so you must update it over USB.
 | Display power enable | 39 | | SD power switch | 21 |
 | Fuel gauge SDA / SCL | 41 / 42 | | USB detect | 9 |
 
-Keep GPIO 33 to 37 free. The PSRAM uses these pins. For the full table with notes, refer to
-[docs/eminimal/01-system-overview.md](docs/eminimal/01-system-overview.md).
+Keep GPIO 33 to 37 free. The PSRAM uses these pins.
 
 ## Install
 
@@ -128,26 +127,173 @@ For an 8 MB module, use `-e eminimal_8mb`.
 `eminimal` is the default environment, so `pio run` without `-e` also builds it. This repository builds firmware
 for e-Mini only.
 
-For partitions, release steps and troubleshooting, refer to
-[docs/eminimal/06-build-flash-release.md](docs/eminimal/06-build-flash-release.md).
+Run the host unit tests:
+
+```sh
+pio run -e eminimal -t unit-tests
+```
+
+The build makes these files from sources. Do not edit them:
+
+- `src/network/html/*.generated.h`, from `src/network/html/*.html`
+- `lib/I18n/I18nKeys.h` and `lib/I18n/I18nStrings.*`, from `lib/I18n/translations/*.yaml`
+
+### Flash layout
+
+| Build | Flash | App slots | Data |
+|---|---|---|---|
+| `eminimal` | 16 MB | Two slots for the app. One slot is active, the other slot receives an update. | `partitions_eminimal.csv` |
+| `eminimal_8mb` | 8 MB | One slot for the app. | `partitions_eminimal_8mb.csv` |
+
+The release files come from the `release-eminimal.yml` workflow. Push a tag `eminimal-v<version>` to make a draft
+release. The version must agree with `[eminimal] version` in `platformio.ini`.
+
+## Use the device
+
+### Keys
+
+The device has five keys: four keys below the screen and a **Power** key. From left to right, the four keys are
+**Back**, **Select**, **Up** and **Down**.
+
+| Key | Action |
+|---|---|
+| Up / Down | Move the cursor. In the reader, go to the next or previous page. |
+| Select | Open the item. In the reader, open the reader menu. |
+| Hold Select | Open more options for the item. In the reader, do the **Hold Select Action** (highlight, dictionary or bookmark). |
+| Back | Go back one level. In the reader, go to Home. |
+| Hold Power (approximately 0.7 s) | Open the **Quick Menu**: Reader, Dashboard, Games, Sleep, Go Home, Refresh Screen. |
+| Hold Power (approximately 1 s) while the device sleeps | Wake the device. |
+| Power + Down | Take a screenshot. |
+| Hold Up, then press Power | Start recovery mode (update from the SD card). |
+
+To change the key order, open **Settings > Controls > Remap Front Buttons**. To change the page direction, use
+**Page Turn Buttons**. To turn Up and Down with the screen, set **Orient Front Buttons** to On.
+
+To change the screen orientation, open **Global Settings > Display & System > Display Orientation**.
+
+### Text entry
+
+The device has no keyboard. When you must type text, select one of these:
+
+- **This reader:** use Up and Down to move along the keys, Select to type a key, and hold Select to finish.
+- **Phone:** scan the QR code with a phone and type on the phone.
+
+### SD card folders
+
+The device makes these folders on the SD card when they are missing:
+
+| Folder | Contents |
+|---|---|
+| `/Books`, `/Manga` | Books (the library finds books in all folders) |
+| `/sleep` | Pictures for the sleep screen |
+| `/carousel` | Pictures for the dashboard Image tile |
+| `/fonts` | Extra fonts |
+| `/dictionaries` | StarDict dictionaries |
+| `/screenshots` | Screenshots |
+
+The device keeps its settings and state in `/.crosspoint/` and `/.e-minimal/`.
+
+### Send files from a phone or a computer
+
+1. On Home, select **File Transfer**.
+2. Select **Join a Network** to use your Wi-Fi network, or **Create Hotspot** to make a network on the device.
+3. Scan the first QR code to join the network (hotspot only).
+4. Scan the second QR code, or type the address on the screen.
+5. If the page asks for a code, type the 6-digit code from the device screen.
+
+The web page lets you upload, download, move and delete files. It also has pages for settings, fonts,
+dictionaries and the dashboard. You can also use WebDAV. Turn it on in **Global Settings > Display & System >
+Security > WebDAV**.
+
+Security settings (**Global Settings > Display & System > Security**):
+
+- **Web Access Code:** a phone without the QR code must type a 6-digit code.
+- **Phone Access:** Full, Upload Only or Read Only.
+- **Auto-stop File Transfer:** stop the file transfer after a time with no use.
+
+### Dashboard
+
+1. Open **Dashboard** from the Quick Menu.
+2. Select **Launch Dashboard** to show the tiles.
+3. Use Up and Down to move between tiles. Select opens a tile on the full screen.
+
+The tiles are:
+
+- **Weather:** the forecast from Open-Meteo. The device gets it over a saved Wi-Fi network each day at
+  approximately 05:00. Save a network one time in File Transfer.
+- **To-do:** a list of up to 50 tasks. Select a task to mark it done.
+- **Image:** the pictures in `/carousel` (JPEG, PNG or BMP). The device shows a new picture each 30 minutes.
+- **Date:** the day and the month. The first weather update sets the clock. The board has no clock chip.
+
+To change layouts, widgets and the orientation, select **Change Layout** or **Widgets**. Then scan the QR code to
+open the web page. Between updates, the device goes into light sleep. The screen keeps the picture.
+
+### Game Night
+
+The device is the shared board. Each player uses a phone. The games do not use the internet.
+
+1. Open **Games** from the Quick Menu.
+2. Select a game. The device starts the `eMinimal Games` network.
+3. Each player scans the first QR code to join the network. Then the game page opens. If it does not open,
+   scan the second QR code.
+4. The first player to join is the host. The host starts the game on the phone, or you push Select on the device.
+
+| Game | Players | Summary |
+|---|---|---|
+| Find the Spy | 3 to 8 | All players get the same word, but the spy gets a different word. Players describe their word, then vote. |
+| Code Spies | 4 to 8 | Two teams. A spymaster gives a one-word clue. The team finds its agents on a board of 25 words. |
+| War Ships | 2 | Each player places five ships on a 10 x 10 grid. Then the players shoot in turns. |
+| Ludo | 2 to 4 | Each player moves four tokens around the board to home. Roll a six to start a token. |
+
+Device keys in a game:
+
+- **Select:** start the game, go to the next step, or deal again.
+- **Back:** open the menu (Resume, End the round, Leave Game Night).
+- **Up / Down in the lobby:** add or remove a test player. A test player lets one person try a game alone.
+
+If a phone loses its seat, open the page again and select **Rejoin as <name>**.
+
+### Dictionary
+
+The reader uses StarDict dictionaries. A dictionary has an `.idx` file and a `.dict` or `.dict.dz` file.
+
+1. Open **Settings > Reader > Manage Dictionaries**.
+2. Select **Add Dictionary**, then scan the QR code.
+3. On the web page, upload a `.zip` or `.tar.gz` file, or the loose files.
+
+You can also copy the dictionary folder to `/dictionaries/<name>/` on the SD card. The `.idx` file must not be
+compressed.
+
+To look up a word, open the reader menu and select **Look Up**. Or hold Select. Then select the line and the word.
+
+### Fonts
+
+To add a font, do one of these:
+
+- Open **Settings > Reader > Download Fonts** while the device has Wi-Fi.
+- Upload a `.cpfont` file on the **Fonts** page of the web interface.
+- Copy a font folder to `/fonts/` on the SD card.
+
+For fonts and font tools, refer to the
+[CrossPoint fonts repository](https://github.com/crosspoint-reader/crosspoint-fonts).
+
+### Troubleshooting
+
+| Problem | Action |
+|---|---|
+| The phone cannot open the web page | Make sure that the phone is on the same network as the device. Turn off a VPN. Type the IP address from the screen. |
+| The Wi-Fi network drops | Move nearer to the router, or use **Create Hotspot**. The device uses 2.4 GHz networks only. |
+| An upload fails | Make sure that the SD card has free space. Refresh the page and try again. |
+| A saved Wi-Fi password does not work | Select **Forget Network**, then enter the password again. |
+| The device does not start after an update | Use recovery mode: hold **Up**, then press **Power**. |
 
 ## Known limits
 
 - The firmware images are not signed. The confirm screen and the SHA-256 are the only checks.
 - The firmware does not verify HTTPS certificates (weather, OPDS and font downloads).
-- Saved passwords on the SD card are obfuscated, not encrypted.
-
-For the full list, refer to [docs/eminimal/TECH_DEBT.md](docs/eminimal/TECH_DEBT.md).
-
-## Documentation
-
-| Topic | Document |
-|---|---|
-| Keys and menus | [docs/eminimal-controls.md](docs/eminimal-controls.md) |
-| Party games | [docs/party-games.md](docs/party-games.md) |
-| Reader features from CrossPoint | [USER_GUIDE.md](USER_GUIDE.md) (written for the CrossPoint devices) |
-| How the code works | [docs/eminimal/](docs/eminimal/README.md) |
-| How to contribute | [CONTRIBUTING.md](CONTRIBUTING.md) |
+- Saved passwords on the SD card are obfuscated, not encrypted. Keep the SD card safe.
+- **Check for Updates** is not available. Use the SD card or USB to update.
+- The board has no clock chip. The date is correct only after the first weather update.
 
 ## Repository layout
 
@@ -156,10 +302,10 @@ For the full list, refer to [docs/eminimal/TECH_DEBT.md](docs/eminimal/TECH_DEBT
 | `src/` | The application: activities (screens), stores, network servers |
 | `lib/` | Libraries: EPUB engine, renderer, fonts, HAL, party-game engines |
 | `freeink-sdk/` | Submodule: display, input, storage and board support (a fork of FreeInk SDK) |
-| `docs/eminimal/` | Developer documentation for e-Minimal |
-| `docs/` | CrossPoint user and file format documentation |
 | `scripts/` | Build-time generators (web pages, fonts, translations) |
 | `test/` | Host unit tests |
+
+To contribute, refer to [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Acknowledgements
 
@@ -171,9 +317,7 @@ e-Minimal is built on the work of these projects. Each project uses the MIT lice
   ([SaiduthE/freeink-sdk](https://github.com/SaiduthE/freeink-sdk)). Its own `NOTICE` names the original
   authors.
 
-e-Minimal keeps some CrossPoint documents, so that changes from CrossPoint can come across easily. For
-example, `USER_GUIDE.md` is a CrossPoint document. If a problem is not specific to e-Minimal (for example EPUB
-layout or fonts), report it to CrossPoint.
+If a problem is not specific to e-Minimal (for example EPUB layout or fonts), report it to CrossPoint.
 
 For third-party components and their licences, refer to [NOTICE.md](NOTICE.md).
 

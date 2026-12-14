@@ -10,8 +10,7 @@
 // Pure code over UTF-8, no hardware and no allocation beyond the strings it
 // returns or holds, so the whole unit is host-testable (test/library_text).
 //
-// Design notes that are easy to get wrong and were measured on a real card
-// (docs/superpowers/specs/2026-08-05-addendum-a-findability.md, A2.1-A2.8):
+// Design notes that are easy to get wrong and were measured on a real card:
 //
 //   * The fold DECOMPOSES. `utf8ComposeNfc()` goes the other way, so a fold
 //     built on it passes on a card holding only decomposed text and then mangles
