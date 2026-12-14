@@ -24,7 +24,7 @@ Added by e-Minimal:
 - **Five keys:** four keys below the screen and a power key, with a power menu and an app switcher.
 - **Dashboard:** a screen of tiles (date, weather, to-do list, pictures). It updates on a timer and sleeps
   between updates.
-- **Game Night:** party games. The reader is the shared board. Each player uses a phone as a private hand. The
+- **Game Night:** party games (Find the Spy, Code Spies, War Ships and Ludo). The reader is the shared board. Each player uses a phone as a private hand. The
   players scan a QR code to join. The games do not need the internet.
 - **Phone setup:** set up Wi-Fi and enter text from a phone. The device has no keyboard.
 - **SD card update:** install a new firmware version from the SD card. The device shows a confirm screen first.

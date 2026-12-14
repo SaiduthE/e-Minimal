@@ -38,5 +38,7 @@ The licences below are those stated by each project. Check the component itself 
 
 ## Game names
 
-The party games implement well-known game mechanics. Names of commercial games that appear in the source
-or documentation are trademarks of their owners and are used only to describe the mechanics.
+The party games implement well-known game mechanics under their own names: Find the Spy, Code Spies, War Ships
+and Ludo. Some source files and identifiers still use the names of the games whose mechanics they follow
+(`Undercover`, `Codenames`, `Battleship`). Those names are trademarks or product names of their owners and are
+used only to describe the mechanics.

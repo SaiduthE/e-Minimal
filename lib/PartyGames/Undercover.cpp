@@ -94,7 +94,7 @@ void Undercover::checkWinner() {
   } else if (undercovers >= civilians) {
     winner_ = 2;
     phase_ = Phase::Over;
-    setMessage("Undercover wins");
+    setMessage("Spy wins");
   }
 }
 

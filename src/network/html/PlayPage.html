@@ -551,7 +551,7 @@
       if (p.test) tags.push("test");
       else if (p.away) tags.push("away");
       if (u && !u.alive) tags.push("out");
-      if (u && u.role >= 0) tags.push(u.role ? "undercover" : "civilian");
+      if (u && u.role >= 0) tags.push(u.role ? "spy" : "civilian");
       tags.forEach(function (tag) { row.appendChild(text("span", tag, "chip")); });
       list.appendChild(row);
     });
@@ -580,7 +580,7 @@
       c.appendChild(button(g.ready ? "Waiting for the others" : "I have described mine", "btn btn-primary btn-block",
         function () { act("ready"); }, g.ready));
     } else if (g.phase === "vote") {
-      c.appendChild(text("h3", "Vote for the undercover"));
+      c.appendChild(text("h3", "Vote for the spy"));
       (g.seats || []).forEach(function (u, i) {
         if (!u.alive || i === s.seat) return;
         var b = button("", "btn btn-block vote", function () { act("vote", i); });
@@ -708,7 +708,7 @@
   }
 
   function battleship(box, s, g) {
-    if (g.me < 0) return seatsOnly(box, "Battleship", 2);
+    if (g.me < 0) return seatsOnly(box, "War Ships", 2);
     var ships = g.ships || [], fleet = g.fleet || "", c;
 
     if (g.phase === "place") {
